@@ -1,3 +1,4 @@
+import {prefersReducedMotion} from "@/lib/motion";
 import {useRef, useLayoutEffect} from "react";
 import {gsap} from "gsap";
 
@@ -9,7 +10,7 @@ export function useGsap(
   const ctxRef = useRef<gsap.Context | null>(null);
 
   useLayoutEffect(() => {
-    if (!scope.current) return;
+    if (!scope.current || prefersReducedMotion()) return;
 
     ctxRef.current = gsap.context(() => {
       callback(ctxRef.current!);

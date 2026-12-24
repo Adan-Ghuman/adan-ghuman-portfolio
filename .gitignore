@@ -43,3 +43,7 @@ Desktop.ini
 
 # TypeScript cache
 *.tsbuildinfo
+
+# Private CV versions (contain a phone number); the public one is in public/
+/cv/
+/Muhammad_Adan_Ghuman_CV*.pdf

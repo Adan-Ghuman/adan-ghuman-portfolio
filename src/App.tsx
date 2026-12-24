@@ -4,11 +4,13 @@ import { Footer } from "@/components/layout/Footer";
 import { Hero } from "@/components/sections/Hero";
 import { Projects } from "@/components/sections/Projects";
 import { Experience } from "@/components/sections/Experience";
+import { Education } from "@/components/sections/Education";
 import { Expertise } from "@/components/sections/Expertise";
 import { Stats } from "@/components/sections/Stats";
 import { Contact } from "@/components/sections/Contact";
 import { CustomCursor } from "@/components/ui/CustomCursor";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
+import { prefersReducedMotion } from "@/lib/motion";
 import { ScrollToTop } from "@/components/ui/ScrollToTop";
 
 const GlobalBackground = lazy(() =>
@@ -16,20 +18,21 @@ const GlobalBackground = lazy(() =>
 );
 
 function App() {
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !prefersReducedMotion());
 
   return (
     <>
       {loading && <LoadingScreen onComplete={() => setLoading(false)} />}
       <CustomCursor />
       <Suspense fallback={null}>
-        <GlobalBackground />
+        {!prefersReducedMotion() && <GlobalBackground />}
       </Suspense>
       <Navbar />
       <ScrollToTop />
       <main className="min-h-screen text-text-primary transition-colors duration-300 relative z-10 pb-16 md:pb-0">
         <Hero />
         <Experience />
+        <Education />
         <Expertise />
         <Stats />
         <Projects />

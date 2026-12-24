@@ -13,25 +13,25 @@ export const Contact = memo(function Contact() {
     };
 
     return (
-        <section className="py-20 cv-auto relative overflow-hidden" id="contact">
+        <section className="py-20 relative overflow-hidden" id="contact">
             <div className="absolute inset-0 pointer-events-none">
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-150 h-150 rounded-full bg-primary/3 blur-3xl" />
             </div>
 
             <div className="max-w-4xl mx-auto px-6 relative">
                 <div className="text-center mb-10">
-                    <p className="text-primary font-mono font-semibold text-sm uppercase tracking-widest mb-4">Get in touch</p>
+                    <p className="text-primary-ink font-mono font-semibold text-sm uppercase tracking-widest mb-4">Get in touch</p>
                     <h2 className="text-4xl md:text-6xl font-black mb-6 leading-tight text-text-primary">
                         Let's build something<br />
-                        <span className="text-primary">great together</span>
+                        <span className="text-primary-ink">great together</span>
                     </h2>
                     <p className="text-lg text-text-secondary max-w-xl mx-auto">
-                        Currently open to new projects and full-time opportunities. If you have something worth building, let's talk.
+                        Based in Siegen and looking for software engineering opportunities in Germany. If you have something worth building, let's talk.
                     </p>
                 </div>
 
                 <div className={cn(
-                    "relative rounded-3xl border p-10 mb-8 overflow-hidden",
+                    "relative rounded-3xl border p-6 md:p-10 mb-8 overflow-hidden",
                     isDark
                         ? "bg-surface border-border"
                         : "bg-white border-border shadow-sm"
@@ -40,7 +40,7 @@ export const Contact = memo(function Contact() {
 
                     <div className="flex flex-col md:flex-row items-center justify-between gap-8">
                         <div>
-                            <p className="text-sm font-semibold text-primary uppercase tracking-widest mb-2">Direct Contact</p>
+                            <p className="text-sm font-semibold text-primary-ink uppercase tracking-widest mb-2">Direct Contact</p>
                             <h3 className="text-2xl font-bold text-text-primary mb-1">Send me an email</h3>
                             <p className="text-text-secondary">{personal.email}</p>
                         </div>
@@ -71,10 +71,10 @@ export const Contact = memo(function Contact() {
                             )}
                         >
                             <div className="flex items-center gap-3">
-                                <span className="text-primary">{socialIcons[link.label]}</span>
+                                <span className="text-primary-ink">{socialIcons[link.label]}</span>
                                 <span className="font-semibold text-text-primary">{link.label}</span>
                             </div>
-                            <ArrowUpRight className="w-4 h-4 text-text-muted group-hover:text-primary group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                            <ArrowUpRight className="w-4 h-4 text-text-muted group-hover:text-primary-ink group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                         </a>
                     ))}
                 </div>

@@ -3,7 +3,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { Button } from '@/components/ui/Button';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { cn } from '@/lib/utils';
-import logo from '@/assets/images/logo-portfolio.png';
+import logo from '@/assets/images/logo-portfolio.webp';
 
 const navItems = [
     { id: 'about', label: 'About', Icon: User },
@@ -123,7 +123,7 @@ export function Navbar() {
                         <img
                             src={logo}
                             alt="M. Adan Ghuman Logo"
-                            className="h-14 w-auto md:h-16 transition-transform duration-300 group-hover:scale-110"
+                            className="brand-logo h-14 w-auto md:h-16 transition-transform duration-300 group-hover:scale-110"
                         />
                     </a>
 

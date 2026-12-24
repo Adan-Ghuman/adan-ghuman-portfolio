@@ -1,5 +1,5 @@
 import { personal } from "@/data/personal";
-import logo from '@/assets/images/logo-portfolio.png';
+import logo from '@/assets/images/logo-portfolio.webp';
 import { Github, Linkedin, Mail } from 'lucide-react';
 
 export function Footer() {
@@ -30,11 +30,11 @@ export function Footer() {
                     <img
                         src={logo}
                         alt="M. Adan Ghuman Logo"
-                        className="h-16 w-auto md:h-20"
+                        className="brand-logo h-16 w-auto md:h-20"
                     />
                     <div>
                         <p className="font-bold text-lg text-text-primary leading-tight">{personal.name}</p>
-                        <p className="text-sm font-semibold text-primary">{personal.hero.role}</p>
+                        <p className="text-sm font-semibold text-primary-ink">{personal.hero.role}</p>
                     </div>
                 </div>
 
@@ -50,7 +50,7 @@ export function Footer() {
                                 target={href.startsWith('mailto') ? undefined : '_blank'}
                                 rel="noopener noreferrer"
                                 aria-label={label}
-                                className="p-2.5 rounded-xl border border-border text-text-secondary hover:text-primary hover:border-primary/50 transition-all duration-200"
+                                className="p-2.5 rounded-xl border border-border text-text-secondary hover:text-primary-ink hover:border-primary/50 transition-all duration-200"
                             >
                                 {icon}
                             </a>

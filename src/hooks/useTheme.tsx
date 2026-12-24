@@ -23,6 +23,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): Reac
                 if (document.documentElement.classList.contains('light')) return 'light';
             }
         } catch {
+            // Storage can be blocked (private mode); fall back to the default theme.
         }
         return 'dark';
     });
@@ -39,6 +40,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): Reac
         try {
             localStorage.setItem(THEME_STORAGE_KEY, theme);
         } catch {
+            // Storage can be blocked (private mode); fall back to the default theme.
         }
     }, [theme]);
 

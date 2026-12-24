@@ -25,7 +25,7 @@ export const projects: Project[] = [
       "Recharts",
     ],
     link: "https://dream-space-admin-panel-peb3.vercel.app/",
-    image: "/images/project_previews/dreamspace-admin-panel.png",
+    image: "/images/project_previews/dreamspace-admin-panel.webp",
   },
   {
     id: "pingly",
@@ -56,8 +56,7 @@ export const projects: Project[] = [
       "NativeWind",
       "Zod",
     ],
-    link: "https://pingly-d3dss.sevalla.app",
-    image: "/images/project_previews/pingly.png",
+    image: "/images/project_previews/pingly.webp",
   },
   {
     id: "echo-mind",
@@ -82,7 +81,7 @@ export const projects: Project[] = [
       "SSE",
       "Tailwind CSS",
     ],
-    image: "/images/project_previews/preview_echo-mind.png",
+    image: "/images/project_previews/preview_echo-mind.webp",
     link: "https://echo-mind-wheat.vercel.app/",
   },
 ];

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { gsap } from "gsap";
-import { getLenis } from "@/components/layout/SmoothScroll";
+import { getLenis } from "@/lib/lenis";
+import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export function ScrollToTop() {
@@ -43,6 +44,25 @@ export function ScrollToTop() {
     };
   }, []);
 
+  const startBounce = () => {
+    if (!btnRef.current || bounceRef.current || prefersReducedMotion()) return;
+    bounceRef.current = gsap.to(btnRef.current, {
+      y: -7,
+      duration: 0.55,
+      ease: "sine.inOut",
+      yoyo: true,
+      repeat: -1,
+    });
+  };
+
+  const stopBounce = () => {
+    if (bounceRef.current) {
+      bounceRef.current.kill();
+      bounceRef.current = null;
+    }
+    if (btnRef.current) gsap.set(btnRef.current, { y: 0 });
+  };
+
   useEffect(() => {
     if (!btnRef.current) return;
 
@@ -70,25 +90,6 @@ export function ScrollToTop() {
       });
     }
   }, [visible]);
-
-  const startBounce = () => {
-    if (!btnRef.current || bounceRef.current) return;
-    bounceRef.current = gsap.to(btnRef.current, {
-      y: -7,
-      duration: 0.55,
-      ease: "sine.inOut",
-      yoyo: true,
-      repeat: -1,
-    });
-  };
-
-  const stopBounce = () => {
-    if (bounceRef.current) {
-      bounceRef.current.kill();
-      bounceRef.current = null;
-    }
-    if (btnRef.current) gsap.set(btnRef.current, { y: 0 });
-  };
 
   const handleMouseEnter = () => {
     if (!bounceRef.current) return;

@@ -4,8 +4,8 @@ const TRACE_COUNT = 80;      // Reduced density for better performance
 const TRACE_SPEED_BASE = 1.5;
 const PARTICLE_COUNT = 150;
 const CENTER_RADIUS = 110;
-const EXIT_MS = 800;
-const MIN_DURATION_MS = 1500;
+const EXIT_MS = 350;
+const MIN_DURATION_MS = 400;
 
 interface Vec2 { x: number; y: number }
 
@@ -117,6 +117,19 @@ function buildOutwardTrace(w: number, h: number, cx: number, cy: number): Trace 
 }
 
 
+function readPalette(): Palette {
+    const isDark = !document.documentElement.classList.contains("light");
+    const styles = getComputedStyle(document.documentElement);
+    const primary = styles.getPropertyValue("--color-primary").trim() || (isDark ? "#c0ff40" : "#a3d944");
+    const primaryRGB = parseColor(primary);
+    return {
+        bg: styles.getPropertyValue("--color-bg-base").trim() || (isDark ? "#050505" : "#f9fafb"),
+        line: primaryRGB,
+        glow: primaryRGB,
+        text: primary,
+    };
+}
+
 export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [progress, setProgress] = useState(0);
@@ -125,30 +138,22 @@ export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
     const smoothProgress = useRef(0);
     const loadedRef = useRef(false);
     const exitingRef = useRef(false);
-    const startTime = useRef(Date.now());
+    const startTime = useRef(0);
 
-    // Read palette synchronously from the DOM — the inline script in index.html
+    // Read palette synchronously from the DOM: the inline script in index.html
     // guarantees the correct dark/light class is already on <html> before React renders.
-    const themeRef = useRef<Palette | null>(null);
-    if (themeRef.current === null) {
-        const isDark = !document.documentElement.classList.contains("light");
-        const styles = getComputedStyle(document.documentElement);
-        const bgBase = styles.getPropertyValue("--color-bg-base").trim();
-        const colorPrimary = styles.getPropertyValue("--color-primary").trim();
-        const primaryRGB = parseColor(colorPrimary || (isDark ? "#c0ff40" : "#a3d944"));
-        themeRef.current = {
-            bg: bgBase || (isDark ? "#050505" : "#f9fafb"),
-            line: primaryRGB,
-            glow: primaryRGB,
-            text: colorPrimary || (isDark ? "#c0ff40" : "#a3d944"),
-        };
-    }
+    const [palette] = useState(readPalette);
 
     useEffect(() => {
         const mark = () => { loadedRef.current = true; };
-        if (document.readyState === "complete") setTimeout(mark, 1000);
-        else window.addEventListener("load", () => setTimeout(mark, 500));
-        return () => window.removeEventListener("load", mark);
+        // Never hold visitors longer than this, even if a font or image is slow.
+        const cap = setTimeout(mark, 800);
+        if (document.readyState === "complete") mark();
+        else window.addEventListener("load", mark);
+        return () => {
+            clearTimeout(cap);
+            window.removeEventListener("load", mark);
+        };
     }, []);
 
     const startExit = useCallback(() => {
@@ -158,9 +163,16 @@ export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
         setTimeout(onComplete, EXIT_MS);
     }, [onComplete]);
 
+    // Hard limit: the page must appear even if animation frames are throttled.
+    useEffect(() => {
+        const limit = setTimeout(startExit, 1500);
+        return () => clearTimeout(limit);
+    }, [startExit]);
+
     useEffect(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
+        startTime.current = Date.now();
         const ctx = canvas.getContext("2d", { alpha: false })!;
 
         let w: number, h: number, cx: number, cy: number;
@@ -194,11 +206,9 @@ export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
         window.addEventListener("resize", init, { passive: true });
 
         let rafId: number;
-        let frame = 0;
 
         const animate = () => {
-            frame++;
-            const { bg, line, glow } = themeRef.current!;
+            const { bg, line, glow } = palette;
             const [lr, lg, lb] = line;
             const [gr, gg, gb] = glow;
 
@@ -214,7 +224,7 @@ export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
             for (const tr of traces) {
                 if (tr.delay > 0) { tr.delay--; continue; }
 
-                if (tr.currentProgress < 1) tr.speed ? tr.currentProgress += tr.speed : tr.currentProgress += 0.01;
+                if (tr.currentProgress < 1) tr.currentProgress += tr.speed || 0.01;
                 if (tr.currentProgress > 1) tr.currentProgress = 1;
 
                 const drawLen = tr.totalLen * tr.currentProgress;
@@ -318,14 +328,14 @@ export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
                     if (cur > 70) inc = 0.05;
                     else if (cur > 90) inc = 0.01;
                 } else {
-                    inc = 1.0 + (cur * 0.05);
+                    inc = 3 + (cur * 0.08);
                 }
                 inc *= (0.5 + Math.random());
                 const next = Math.min(100, cur + inc);
                 progressRef.current = next;
                 if (Math.floor(next) > Math.floor(cur)) setProgress(Math.floor(next));
             } else if (!exitingRef.current && elapsed > MIN_DURATION_MS) {
-                setTimeout(startExit, 200);
+                startExit();
             }
 
             rafId = requestAnimationFrame(animate);
@@ -336,16 +346,14 @@ export function LoadingScreen({ onComplete }: { onComplete: () => void }) {
             cancelAnimationFrame(rafId);
             window.removeEventListener("resize", init);
         };
-    }, [startExit]);
+    }, [startExit, palette]);
 
-    // themeRef is always non-null after the lazy-init above
-    const palette = themeRef.current!;
     const { text, glow } = palette;
     const [gr, gg, gb] = glow;
 
     return (
         <div
-            className="fixed inset-0 z-9999 flex flex-col items-center justify-center overflow-hidden transition-all duration-1000 ease-in-out"
+            className="fixed inset-0 z-9999 flex flex-col items-center justify-center overflow-hidden transition-all duration-350 ease-in-out"
             style={{
                 backgroundColor: palette.bg,
                 opacity: exiting ? 0 : 1,

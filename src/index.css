@@ -3,6 +3,7 @@
 @theme {
   --color-primary: #a3d944;
   --color-accent: #a3d944;
+  --color-primary-ink: #4d7c0f;
 
   --color-bg: #f9fafb;
   --color-bg-base: #f9fafb;
@@ -14,8 +15,8 @@
   --color-surface-hover: #f8fafc;
 
   --color-text-primary: #0f172a;
-  --color-text-secondary: #64748b;
-  --color-text-muted: #94a3b8;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
   --color-text-inverted: #000000;
   --color-text-code: #334155;
 
@@ -52,6 +53,7 @@
 .dark {
   --color-primary: #c0ff40;
   --color-accent: #c0ff40;
+  --color-primary-ink: #c0ff40;
 
   --color-bg: #050505;
   --color-bg-base: #050505;
@@ -140,6 +142,18 @@ html {
   *::before,
   *::after {
     cursor: none !important;
+  }
+
+  /* Modal dialogs sit above the custom cursor, so show the normal one there. */
+  dialog,
+  dialog *,
+  dialog::backdrop {
+    cursor: auto !important;
+  }
+
+  dialog a,
+  dialog button {
+    cursor: pointer !important;
   }
 }
 
@@ -302,30 +316,22 @@ html {
   animation-delay: 2.2s;
 }
 
-@keyframes scroll {
-  0% {
-    transform: translateX(0);
+.light .brand-logo {
+  filter: brightness(0.6);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary-ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-.animate-scroll {
-  animation: scroll 40s linear infinite;
-}
-
-.animate-scroll:hover {
-  animation-play-state: paused;
-}
-
-.project-card-inner {
-  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-.project-card-container:hover .project-card-inner {
-  transform: rotateY(180deg);
 }

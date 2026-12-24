@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { prefersReducedMotion } from '@/lib/motion';
 
 export function HeroBackground() {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -7,7 +8,7 @@ export function HeroBackground() {
     useEffect(() => {
         const container = containerRef.current;
         const canvas = canvasRef.current;
-        if (!container || !canvas) return;
+        if (!container || !canvas || prefersReducedMotion()) return;
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;

@@ -23,14 +23,23 @@ export interface Experience {
   role: string;
   company: string;
   type: "Internship" | "Full-time" | "Part-time" | "Contract";
+  note?: string;
   startDate: string;
   endDate: string;
   duration: string;
   location: string;
-  locationType: "On-site" | "Remote" | "Hybrid";
   bullets: string[];
   skills: string[];
   logo?: string;
+}
+
+export interface Education {
+  id: string;
+  degree: string;
+  school: string;
+  location: string;
+  period: string;
+  current?: boolean;
 }
 
 export interface SocialLink {

@@ -4,8 +4,8 @@ export const stats = [
         label: 'Years of engineering experience'
     },
     {
-        value: '~550',
-        label: 'Repositories in the payments platform I worked on'
+        value: '20+',
+        label: 'Repositories contributed to on a fintech payments platform'
     },
     {
         value: '4',

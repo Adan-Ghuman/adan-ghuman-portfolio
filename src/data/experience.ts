@@ -1,5 +1,6 @@
 import type {Experience} from "@/types";
 
+import synexifyLogo from "@/assets/images/synexify-logo.webp";
 import systemsLogo from "@/assets/images/systems.webp";
 import fabtechsolLogo from "@/assets/images/FabTechSol.png";
 import sobyLogo from "@/assets/images/soby.png";
@@ -15,7 +16,7 @@ export const experiences: Experience[] = [
     duration: "6 mos",
     location: "Lahore, Pakistan",
     bullets: [
-      "Built and maintained backend features for a fintech payment processing platform, using Ruby on Rails alongside Python and Go services in a microservices architecture of about 550 repositories.",
+      "Built and maintained backend features for a fintech payment processing platform, contributing to 20–30 microservice repositories with Ruby on Rails alongside Python and Go services.",
       "Designed, implemented and maintained Visa and Mastercard payment integrations, scheme mandates, transaction processing and reconciliation systems.",
       "Resolved incidents, fixed vulnerabilities and monitored production with Datadog, Graylog and Dependabot.",
       "Shipped controlled production deployments through GitHub and Buildkite, including code reviews, QA coordination and database reviews.",
@@ -30,6 +31,7 @@ export const experiences: Experience[] = [
       "Datadog",
       "Graylog",
     ],
+    logo: synexifyLogo,
   },
   {
     id: "soby-agri-tech",

@@ -1,69 +1,95 @@
 import { useEffect, useRef } from "react";
-import type { CSSProperties } from "react";
 import { skillGroups } from "@/data/skills";
+import { clamp } from "../math";
+import { TrainPath } from "./TrainPath";
 
-const PRESS_MS = 170;
+/** Runs the trains: they follow the scroll, and come to the skill under the cursor. */
+const runTrains = (board: HTMLElement, signal: AbortSignal) => {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lines = [...board.querySelectorAll<HTMLElement>("[data-line]")].map((line) => ({
+    line,
+    stops: [...line.querySelectorAll<HTMLElement>("li")].map((e) => ({ e, at: 0 })),
+    scrolled: 0,
+    called: null as number | null,
+  }));
 
-/** The skills as a keyboard: one row per group, with the group's name on the row's coloured key. */
+  const place = ({ line, stops, scrolled, called }: (typeof lines)[number]) => {
+    const p = called ?? scrolled;
+    line.style.setProperty("--p", String(p));
+    stops.forEach(({ e, at }) => e.classList.toggle("on", p >= at - 0.001));
+  };
+
+  const follow = () => {
+    const box = board.getBoundingClientRect();
+    if (box.top > innerHeight || box.bottom < 0) return;
+    const whole = (innerHeight - box.top) / (innerHeight * 0.9);
+    lines.forEach((l, i) => {
+      // One after another where all lines are in view at once, otherwise each when it comes up.
+      l.scrolled = calm
+        ? 1
+        : clamp(
+            box.height < innerHeight
+              ? (whole - i * 0.05) / 0.48
+              : (innerHeight * 0.9 - l.line.getBoundingClientRect().top) / (innerHeight * 0.5),
+          );
+      place(l);
+    });
+  };
+
+  const measure = () => {
+    lines.forEach(({ stops }) => {
+      const list = stops[0].e.parentElement;
+      if (!list) return;
+      const upright = stops.length > 1 && stops[0].e.offsetLeft === stops[1].e.offsetLeft;
+      for (const stop of stops) stop.at = upright ? stop.e.offsetTop / list.offsetHeight : stop.e.offsetLeft / list.offsetWidth;
+    });
+    follow();
+  };
+
+  lines.forEach((l) =>
+    l.stops.forEach((stop) => {
+      const call = (at: number | null) => (e: PointerEvent) => {
+        if (e.pointerType !== "mouse") return;
+        l.called = at === null ? null : stop.at;
+        place(l);
+      };
+      stop.e.addEventListener("pointerenter", call(0), { signal });
+      stop.e.addEventListener("pointerleave", call(null), { signal });
+    }),
+  );
+  addEventListener("scroll", follow, { passive: true, signal });
+  const sizes = new ResizeObserver(measure);
+  sizes.observe(board);
+  signal.addEventListener("abort", () => sizes.disconnect());
+};
+
+/** The skills as a network map: one line per group, one stop per skill, in the style of the route bar. */
 export function Skills() {
   const board = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const e = board.current;
-    if (!e) return;
     const stopper = new AbortController();
-    const { signal } = stopper;
-    const seen = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        e.classList.add("typed");
-        seen.disconnect();
-      },
-      { threshold: 0.25 },
-    );
-    seen.observe(e);
-
-    // Typing a letter presses every skill that starts with it.
-    let onScreen = false;
-    const watching = new IntersectionObserver(([entry]) => (onScreen = entry.isIntersecting));
-    watching.observe(e);
-    addEventListener(
-      "keydown",
-      (event) => {
-        if (!onScreen || event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
-        const letter = event.key.toLowerCase();
-        for (const key of e.querySelectorAll<HTMLElement>("[data-letter]")) {
-          if (key.dataset.letter !== letter) continue;
-          key.classList.add("down");
-          setTimeout(() => key.classList.remove("down"), PRESS_MS);
-        }
-      },
-      { signal },
-    );
-    return () => {
-      stopper.abort();
-      seen.disconnect();
-      watching.disconnect();
-    };
+    if (board.current) runTrains(board.current, stopper.signal);
+    return () => stopper.abort();
   }, []);
 
   return (
     <section className="sheet" id="skills">
       <h2>Skills &amp; Tools</h2>
-      <p className="keyboard-hint" aria-hidden="true">
-        Type a letter to press its keys.
-      </p>
-      <div className="keyboard" ref={board}>
-        {skillGroups.map(({ title, skills }, row) => (
-          <div key={title} className="row" style={{ "--row": row } as CSSProperties}>
-            <h3 className="key accent">{title}</h3>
-            <ul>
-              {skills.map((skill, i) => (
-                <li key={skill} className="key" data-letter={skill[0].toLowerCase()} style={{ "--i": i + 1 } as CSSProperties}>
-                  {skill}
-                </li>
-              ))}
-            </ul>
+      <div className="network" ref={board}>
+        {skillGroups.map(({ title, skills }) => (
+          <div key={title} className="line" data-line>
+            <h3>{title}</h3>
+            <div className="rail">
+              <ul>
+                {skills.map((skill) => (
+                  <li key={skill}>{skill}</li>
+                ))}
+              </ul>
+              <svg className="engine" viewBox="0 0 44 28" aria-hidden="true">
+                <TrainPath />
+              </svg>
+            </div>
           </div>
         ))}
       </div>

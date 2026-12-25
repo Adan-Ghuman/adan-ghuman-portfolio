@@ -125,6 +125,6 @@ export const stations: Station[] = [
   return { d, x: p.x, z: p.z, nx: -p.tz * outward, nz: p.tx * outward };
 });
 
-/** The logo has a break in its outline; the signal jumps across it. */
+/** The logo has a break in its outline. */
 export const GAP_START = nearest(...along(cornerB, cornerC, (355 - 62) / 766)).d;
 export const GAP_END = nearest(...along(cornerB, cornerC, (398 - 62) / 766)).d;

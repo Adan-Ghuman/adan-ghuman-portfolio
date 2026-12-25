@@ -4,7 +4,7 @@ import { stats } from "@/data/stats";
 export function Numbers() {
   return (
     <section className="numbers" id="numbers" aria-label="In numbers">
-      <ul>
+      <ul data-numbers>
         {stats.map(({ value, label }) => (
           <li key={label} data-number={value}>
             <span className="sr-only">{value}</span>

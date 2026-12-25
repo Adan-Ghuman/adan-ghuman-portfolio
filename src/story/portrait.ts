@@ -4,6 +4,8 @@ const COLUMNS = 88;
 const ROWS = 132;
 /** Radius of the lens, as a share of the portrait's width. */
 const LENS = 0.24;
+/** How long the lens stays where a finger left it, in ms. */
+const LENS_STAYS = 2500;
 
 const layer = (width: number, height: number) => {
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
@@ -11,7 +13,7 @@ const layer = (width: number, height: number) => {
 };
 
 /** The portrait as lime dots, with a lens that shows the real photo and follows the cursor. */
-export const createPortrait = (canvas: HTMLCanvasElement, area: HTMLElement, src: string, signal: AbortSignal) => {
+export const createPortrait = (canvas: HTMLCanvasElement, area: HTMLElement, src: string, start: Promise<void>, signal: AbortSignal) => {
   const g = canvas.getContext("2d");
   const photo = new Image();
   let dots: HTMLCanvasElement | null = null;
@@ -60,7 +62,7 @@ export const createPortrait = (canvas: HTMLCanvasElement, area: HTMLElement, src
     sharp = real.canvas;
   };
   photo.addEventListener("load", build, { signal });
-  photo.src = src;
+  start.then(() => (photo.src = src));
 
   area.addEventListener(
     "pointermove",
@@ -72,7 +74,29 @@ export const createPortrait = (canvas: HTMLCanvasElement, area: HTMLElement, src
     },
     { signal },
   );
-  area.addEventListener("pointerleave", () => (target = null), { signal });
+  area.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && (target = null), { signal });
+
+  // On touch screens a tap calls the lens and a sideways drag moves it. Vertical swipes still
+  // scroll the page (touch-action in story.css), and the lens then goes back by itself.
+  let letGo = 0;
+  const touch = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    clearTimeout(letGo);
+    const r = canvas.getBoundingClientRect();
+    // The whole lens stays inside the picture, with its four marks.
+    const edge = LENS * 1.09;
+    const edgeY = (edge * r.width) / r.height;
+    target = { x: clamp((e.clientX - r.left) / r.width, edge, 1 - edge), y: clamp((e.clientY - r.top) / r.height, edgeY, 1 - edgeY) };
+  };
+  const release = (delay: number) => (e: PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    clearTimeout(letGo);
+    letGo = window.setTimeout(() => (target = null), delay);
+  };
+  canvas.addEventListener("pointerdown", touch, { signal });
+  canvas.addEventListener("pointermove", touch, { signal });
+  canvas.addEventListener("pointerup", release(LENS_STAYS), { signal });
+  canvas.addEventListener("pointercancel", release(0), { signal });
 
   /** `shown` runs from 0 to 1 as the portrait is drawn in from the bottom up. */
   const draw = (time: number, shown: number) => {

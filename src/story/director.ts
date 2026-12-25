@@ -3,6 +3,7 @@ import { clamp, ease, mix, smooth } from "./math";
 import { createPortrait } from "./portrait";
 import { SCENE, numberProgress } from "./scene";
 import { createSplash, shouldPlaySplash } from "./splash";
+import type { Splash } from "./splash";
 import { stops } from "./stops";
 import type { World } from "./world";
 
@@ -47,8 +48,9 @@ export const startStory = () => {
   const cells = [...document.querySelectorAll<SVGRectElement>("[data-name] rect")];
   const panels = [...document.querySelectorAll<HTMLElement>("[data-stop]")];
   const ticks = [...document.querySelectorAll<HTMLElement>("[data-tick]")];
+  const bottomBar = need("[data-bottom-bar]");
   const navLinks = [...document.querySelectorAll<HTMLAnchorElement>("[data-nav] a")];
-  const sections = navLinks.map((a) => need(a.getAttribute("href") ?? "main"));
+  const sections = [...new Set(navLinks.map((a) => a.hash))].map((hash) => need(hash));
   const numbers = [...document.querySelectorAll<HTMLElement>("[data-number]")].map((e) => {
     const digits = e.querySelector<HTMLElement>("[data-digits]");
     const value = e.dataset.number ?? "";
@@ -57,6 +59,10 @@ export const startStory = () => {
 
   /* ---------- scroll to scene ---------- */
 
+  /**
+   * Height of the screen while the browser's own bars are showing (100svh). Those bars slide
+   * away during scrolling; working with one fixed height keeps the camera from jumping then.
+   */
   let viewport = 1;
   /** For each scene, the scroll range in which it rests. */
   let rests: { from: number; to: number }[] = [];
@@ -85,7 +91,7 @@ export const startStory = () => {
     }
     const last = rests[rests.length - 1];
     progress = clamp((y - last.from) / (last.to - last.from));
-    const atContact = y + viewport > bounds(contact).top;
+    const atContact = y + innerHeight > bounds(contact).top;
     // The city is hidden behind the solid sections, so it is not drawn there.
     visible = y < storyEnd || atContact;
     wanted = atContact && y >= storyEnd ? SCENE.contact : clamp(scene, SCENE.opening, SCENE.numbers + REST);
@@ -93,24 +99,27 @@ export const startStory = () => {
   };
 
   let world: World | null = null;
-  const portrait = createPortrait(need<HTMLCanvasElement>("[data-portrait]"), opening, myPhoto, signal);
+  let splash: Splash | null = null;
+  let whenQuiet = () => {};
+  /** Heavy work starts after this, so it never disturbs the splash. */
+  const quiet = new Promise<void>((done) => (whenQuiet = done));
+  const portrait = createPortrait(need<HTMLCanvasElement>("[data-portrait]"), opening, myPhoto, quiet, signal);
 
-  const numberList = need("[data-number]");
+  const numberScreen = need("[data-numbers]");
+  const firstNumber = need("[data-number]");
   const stage = need("[data-stage]");
-  const footer = need("footer");
   let panelBounds: number[] = [];
 
   const measure = () => {
-    viewport = innerHeight;
-    const footerHeight = footer.offsetHeight;
+    viewport = numberScreen.offsetHeight;
     world?.resize({
+      viewport,
       header: header.offsetHeight,
-      routeBar: hud.offsetHeight,
+      // The route bar, and on phones the menu under it.
+      bars: innerHeight - hud.getBoundingClientRect().top,
       panelRight: panels[0].getBoundingClientRect().right,
       // The numbers are pinned to the bottom of the screen on phones.
-      numbersTop: viewport - (bounds(numberList.parentElement ?? total).bottom - bounds(numberList).top),
-      contactTop: viewport - footerHeight - stage.offsetHeight,
-      contactBottom: viewport - footerHeight,
+      numbersTop: bounds(firstNumber).top - bounds(numberScreen).top,
     });
     panelBounds = panels.map((p) => bounds(p).top);
     portrait.resize();
@@ -138,11 +147,10 @@ export const startStory = () => {
 
   let openedAt = Infinity;
   const reveal = () => root.classList.add("name-lit");
-  let drawSplash: ((dt: number) => void) | null = null;
   if (shouldPlaySplash(calm)) {
     root.classList.add("intro");
-    header.inert = main.inert = true;
-    drawSplash = createSplash({
+    header.inert = main.inert = bottomBar.inert = true;
+    splash = createSplash({
       screen: splashScreen,
       canvas: splashDots,
       label: need("[data-splash-label]"),
@@ -152,15 +160,17 @@ export const startStory = () => {
         openedAt = performance.now();
         root.classList.remove("intro");
         splashScreen.classList.add("gone");
-        header.inert = main.inert = false;
+        header.inert = main.inert = bottomBar.inert = false;
       },
       onLanded: () => {
         reveal();
         splashDots.hidden = true;
-        drawSplash = null;
+        splash = null;
       },
     });
+    splash.atRest.then(whenQuiet);
   } else {
+    whenQuiet();
     openedAt = -Infinity;
     splashScreen.hidden = splashDots.hidden = true;
     reveal();
@@ -184,7 +194,7 @@ export const startStory = () => {
     const travelled = ease(clamp((at - leg - REST) / (1 - 2 * REST)));
     const month = Math.round(mix(stops[leg].month, stops[leg + 1].month, travelled));
     date.textContent = `${MONTHS[month % 12]} ${Math.floor(month / 12)}`;
-    hud.classList.toggle("on", scrollY > journeyStart - viewport * 0.5 && current < 5.5 && current > -0.9);
+    hud.classList.toggle("on", scrollY > journeyStart - viewport * 0.5 && Math.max(current, wanted) < 5.4 && current > -0.9);
     track.style.setProperty("--p", String(clamp((leg + travelled) / SCENE.lastStop)));
     vehicle.classList.toggle("flying", current > SCENE.lastStop - 1 + 0.06);
 
@@ -205,36 +215,50 @@ export const startStory = () => {
       if (digits && digits.textContent !== text) digits.textContent = text;
     });
 
-    header.classList.toggle("solid", scrollY > viewport * 0.55);
+    // On phones the name scrolls up behind the header almost at once.
+    header.classList.toggle("solid", scrollY > viewport * (innerWidth > 820 ? 0.55 : 0.04));
     let section = 0;
     sections.forEach((s, i) => {
       if (s.getBoundingClientRect().top < viewport * 0.45) section = i;
     });
-    navLinks.forEach((a, i) => a.classList.toggle("on", i === section));
+    // A short last section never reaches the middle of a tall screen.
+    if (scrollY + innerHeight > root.scrollHeight - 4) section = sections.length - 1;
+    navLinks.forEach((a) => {
+      const here = a.hash === `#${sections[section].id}`;
+      a.classList.toggle("on", here);
+      if (here) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
   };
 
   let handle = 0;
   let last = performance.now();
   let worldReadyAt = Infinity;
+  const drawWorld = (city: World, now: number) => {
+    const since = now - Math.max(openedAt, worldReadyAt);
+    city.frame({
+      time: now / 1000,
+      scene: current,
+      numbers: calm ? 1 : progress,
+      intro: clamp((since - 100) / 2300),
+      power: clamp(since * 0.11, 0, 460),
+      contactTop: stage.getBoundingClientRect().top,
+      contactHeight: stage.offsetHeight,
+      panelTops: panelBounds.map((top) => top - scrollY),
+    });
+  };
+
   const loop = (now: number) => {
     handle = requestAnimationFrame(loop);
     const dt = Math.min(200, Math.max(0, now - last));
     last = now;
-    drawSplash?.(dt);
+    splash?.draw(dt);
+    // Nothing behind the splash can be seen yet.
+    if (openedAt === Infinity) return;
     if (wanted >= 6.5 || current >= 6.5) current = wanted;
     else current += (wanted - current) * (1 - Math.exp(-dt / 170));
 
-    if (world && visible) {
-      const since = now - Math.max(openedAt, worldReadyAt);
-      world.frame({
-        time: now / 1000,
-        scene: current,
-        numbers: calm ? 1 : progress,
-        intro: clamp((since - 100) / 2300),
-        power: clamp(since * 0.11, 0, 460),
-        panelTops: panelBounds.map((top) => top - scrollY),
-      });
-    }
+    if (world && visible) drawWorld(world, now);
     if (scrollY < viewport * 1.3) portrait.draw(now / 1000, clamp((now - openedAt - 300) / 1400));
     drawInterface();
   };
@@ -262,14 +286,21 @@ export const startStory = () => {
   handle = requestAnimationFrame(loop);
 
   // three.js is large, so it loads on its own while the splash plays.
-  import("./world")
-    .then(({ createWorld }) => createWorld(canvas, signal))
+  // The browser has fetched it by then (see vite.config.ts); running it waits for a quiet moment.
+  quiet
+    .then(() => {
+      const work = import("./world").then(({ createWorld }) => createWorld(canvas, signal));
+      splash?.waitFor(work);
+      return work;
+    })
     .then((built) => {
       if (!built) return;
       world = built;
       worldReadyAt = calm ? -Infinity : performance.now();
       canvas.classList.add("ready");
       measure();
+      // The first picture is the slowest one, so it is drawn before the dots move on.
+      drawWorld(world, performance.now());
     })
     .catch((error: unknown) => {
       console.warn("The 3D city could not start; the page continues without it.", error);
@@ -282,7 +313,7 @@ export const startStory = () => {
     sizes.disconnect();
     world?.dispose();
     root.classList.remove("intro", "name-lit", "no-world");
-    header.inert = main.inert = false;
+    header.inert = main.inert = bottomBar.inert = false;
     splashScreen.hidden = splashDots.hidden = false;
     splashScreen.classList.remove("gone");
   };

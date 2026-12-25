@@ -6,6 +6,18 @@ const STARTS = [0, 1200, 2350, 3500];
 const TO_NAME = greetings.length;
 const SEEN_KEY = "portfolio-intro-seen";
 
+/** The dots wait for heavy work, but never longer than this, in ms. */
+const LONGEST_WAIT = 2000;
+
+export interface Splash {
+  /** Draws the next frame. */
+  draw: (dt: number) => void;
+  /** Resolves once the dots stand still, so work that blocks the page is not seen as a stutter. */
+  atRest: Promise<void>;
+  /** Keeps the dots where they are until `work` is done. */
+  waitFor: (work: Promise<unknown>) => void;
+}
+
 interface SplashParts {
   screen: HTMLElement;
   canvas: HTMLCanvasElement;
@@ -40,9 +52,9 @@ export const shouldPlaySplash = (calm: boolean) => !calm && !location.hash && sc
 
 /**
  * One set of dots says hello in Urdu, English and German, then flies down and
- * becomes the name. Returns the function that draws the next frame.
+ * becomes the name.
  */
-export const createSplash = ({ screen, canvas, label, cells, signal, onOpen, onLanded }: SplashParts) => {
+export const createSplash = ({ screen, canvas, label, cells, signal, onOpen, onLanded }: SplashParts): Splash => {
   const g = canvas.getContext("2d");
   const words = greetings.map(({ language, word }) => ({
     language,
@@ -53,6 +65,13 @@ export const createSplash = ({ screen, canvas, label, cells, signal, onOpen, onL
   const chance = range(count).map(() => [Math.random(), Math.random(), Math.random()]);
   const pointer = { x: -999, y: -999 };
   let clock = 0;
+  /** The first frames of a page are uneven; the dots start once two in a row were on time. */
+  let steady = 0;
+  let settling = 0;
+  let waiting = false;
+  let waited = 0;
+  let rested = () => {};
+  const atRest = new Promise<void>((done) => (rested = done));
   let opened = false;
   let finished = false;
   let home: number[][] = [];
@@ -71,6 +90,8 @@ export const createSplash = ({ screen, canvas, label, cells, signal, onOpen, onL
   };
   const skip = () => {
     clock = Math.max(clock, STARTS[TO_NAME]);
+    steady = 2;
+    waiting = false;
   };
   screen.addEventListener("click", skip, { signal });
   screen.addEventListener("wheel", skip, { passive: true, signal });
@@ -91,9 +112,17 @@ export const createSplash = ({ screen, canvas, label, cells, signal, onOpen, onL
     return [innerWidth / 2 + (x - columns / 2 + 0.5) * size, innerHeight * 0.46 + (y - rows / 2 + 0.5) * size, size * 0.84];
   };
 
-  return (dt: number) => {
+  const draw = (dt: number) => {
     if (finished || !g) return;
-    clock += Math.min(dt, 50);
+    if (steady < 2) {
+      steady = dt < 25 ? steady + 1 : 0;
+      settling += dt;
+      if (settling > 500) steady = 2;
+      return;
+    }
+    if (waiting && (waited += dt) > LONGEST_WAIT) waiting = false;
+    // A late frame slows the dots down instead of making them jump.
+    if (!waiting) clock += Math.min(dt, 34);
     const ratio = Math.min(devicePixelRatio, 2);
     const w = Math.round(innerWidth * ratio);
     const h = Math.round(innerHeight * ratio);
@@ -107,6 +136,7 @@ export const createSplash = ({ screen, canvas, label, cells, signal, onOpen, onL
     const duration = landing ? 720 : 460;
     const stagger = landing ? 360 : 230;
     const since = clock - STARTS[phase];
+    if (!landing && since > duration + stagger) rested();
 
     // The label changes only once most dots have reached the new word.
     const readable = !landing && since > (phase ? 280 : 420) && STARTS[phase + 1] - clock > 60;
@@ -140,6 +170,16 @@ export const createSplash = ({ screen, canvas, label, cells, signal, onOpen, onL
     if (landing && since > duration + stagger + 40) {
       finished = true;
       onLanded();
+      // Anything that was still waiting after a skipped intro starts now.
+      rested();
     }
   };
+
+  const waitFor = (work: Promise<unknown>) => {
+    if (opened) return;
+    waiting = true;
+    const go = () => (waiting = false);
+    work.then(go, go);
+  };
+  return { draw, atRest, waitFor };
 };

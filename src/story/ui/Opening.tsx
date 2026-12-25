@@ -2,11 +2,11 @@ import { personal } from "@/data/personal";
 import { ledWord } from "../glyphs";
 
 const facts = [
-  ["Role", "Software Engineer"],
-  ["Focus", "Backend & full-stack"],
-  ["Stack", "TypeScript, Rails, Python"],
-  ["Backend", "Rails · Node.js"],
-  ["Fintech", "Card payments"],
+  ["Role", "Full Stack Software Engineer"],
+  ["Focus", "End-to-end products"],
+  ["Stack", "TypeScript, React, Rails, Python"],
+  ["Covers", "Frontend, backend, data, cloud"],
+  ["Builds", "Web apps, mobile apps, APIs"],
   ["Studying", "MSc Quantum Science"],
   ["Principle", "Ship fast. Scale smart. Refactor intentionally."],
 ];
@@ -37,7 +37,7 @@ export function Opening() {
         <LedName />
       </h1>
       <div className="intro-card">
-        <p>Software engineer in Siegen, Germany. I build backend and full-stack systems, most recently for fintech payments.</p>
+        <p>Full stack software engineer in Siegen, Germany. I build complete products, from interface to servers, data and deployment.</p>
         <div className="actions">
           <a className="btn filled" href="#projects">
             View My Work

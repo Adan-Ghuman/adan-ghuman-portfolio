@@ -1,15 +1,15 @@
 export const skillGroups = [
   {
-    title: "Backend",
-    skills: ["Ruby on Rails", "Node.js", "Express.js", "Fastify", "REST APIs", "Socket.IO", "Microservices"],
+    title: "Languages",
+    skills: ["TypeScript", "JavaScript", "Ruby", "Python", "SQL"],
   },
   {
     title: "Frontend",
     skills: ["React", "Next.js", "Redux Toolkit", "Zustand", "TanStack Query", "Tailwind CSS"],
   },
   {
-    title: "Languages",
-    skills: ["TypeScript", "JavaScript", "Ruby", "Python", "SQL"],
+    title: "Backend",
+    skills: ["Ruby on Rails", "Node.js", "Express.js", "Fastify", "REST APIs", "Socket.IO", "Microservices"],
   },
   {
     title: "Data",

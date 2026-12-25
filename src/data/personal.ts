@@ -6,7 +6,7 @@ export const personal = {
   hero: {
     greeting: "Hello, I'm",
     headline: "M. Adan Ghuman",
-    role: "Software Engineer",
+    role: "Full Stack Software Engineer",
     subline:
       "I build systems, not one-off solutions.",
   },

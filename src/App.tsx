@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { startStory } from "@/story/director";
+import { BottomBar } from "@/story/ui/BottomBar";
 import { Contact, Footer } from "@/story/ui/Contact";
 import { Header } from "@/story/ui/Header";
 import { Journey, RouteBar } from "@/story/ui/Journey";
@@ -27,6 +28,7 @@ function App() {
       </main>
       <Footer />
       <RouteBar />
+      <BottomBar />
     </>
   );
 }

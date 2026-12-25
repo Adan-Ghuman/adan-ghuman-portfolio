@@ -3,12 +3,10 @@ import {
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
-  Color,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
-  LineBasicMaterial,
   LineLoop,
   LineSegments,
   Material,
@@ -22,6 +20,7 @@ import {
   ShaderMaterial,
   Shape,
   ShapeGeometry,
+  Spherical,
   Sprite,
   SpriteMaterial,
   Vector2,
@@ -53,19 +52,22 @@ export interface Frame {
   power: number;
   /** Where the panel of each stop starts on the screen, in pixels from the top. */
   panelTops: number[];
+  /** The free space above the footer: where it is right now, and its height. */
+  contactTop: number;
+  contactHeight: number;
 }
 
 /** The parts of the page the city has to stay clear of, in pixels. */
 export interface Layout {
+  /** Height of the screen while the browser's own bars are showing. The canvas can be taller. */
+  viewport: number;
   header: number;
-  routeBar: number;
+  /** Everything pinned to the bottom of the screen. */
+  bars: number;
   /** Right edge of the journey panels. */
   panelRight: number;
   /** Top edge of the numbers. */
   numbersTop: number;
-  /** Free space above the footer once the page is scrolled to its end. */
-  contactTop: number;
-  contactBottom: number;
 }
 
 export interface World {
@@ -81,6 +83,12 @@ const REVEAL_HEIGHT = 21;
 const PLANE_HEIGHT = 22;
 /** How far back the camera stands at a stop. */
 const STOP_DISTANCE = 1.24;
+/**
+ * The last stop looks away from the logo. On the way to the numbers the camera first circles
+ * the landmark, and by this point it faces the logo the right way up. Only then does it pull
+ * back far enough to show it, so the logo itself never turns.
+ */
+const FACING_LOGO = 0.6;
 
 const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const nextFrame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
@@ -365,7 +373,8 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
       vDepth = -w.z;
       gl_Position = projectionMatrix * w;
     }`;
-  const CUT = `if (vAlong > ${GAP_START.toFixed(2)} && vAlong < ${GAP_END.toFixed(2)}) discard;`;
+  // The train needs an unbroken track, so the break in the logo's outline opens only as the logo appears.
+  const CUT = `if (abs(vAlong - ${((GAP_START + GAP_END) / 2).toFixed(2)}) < ${((GAP_END - GAP_START) / 2).toFixed(2)} * uLogo) discard;`;
   const lay = (g: BufferGeometry, m: Material, y: number) => {
     const mesh = place(new Mesh(g, m));
     mesh.position.y = y;
@@ -525,7 +534,10 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
   const slabMaterial = blockMaterial(0.2);
   const sights: { reveal: { value: number }; model: Group; halo: Mesh; turn: number; outline: Vector3[] }[] = [];
   /** Everything around the logo that has to be in view once the journey is complete. */
-  const logoOutline3: Vector3[] = [];
+  const logoOutline3: Vector3[] = LOGO_SHAPES.flat().map(([x, y]) => {
+    const [gx, gz] = toGround(x, y);
+    return v3(gx, 0, gz);
+  });
   for (const [i, s] of stations.entries()) {
     await nextFrame();
     if (signal.aborted) {
@@ -636,7 +648,7 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
     else range(3).forEach((k) => onTrack(trainShapes[k ? 1 : 0], stations[i].d + 5.6 - k * 5.7, 0.1));
   });
 
-  /* ---------- lights, sparks, dust ---------- */
+  /* ---------- lights, dust ---------- */
 
   const flare = document.createElement("canvas");
   flare.width = flare.height = 128;
@@ -661,11 +673,6 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
   const headlamp = light(9, scene);
   light(5, jet, 6.9, 0, 0);
   const wingLights = [7.7, -7.7].map((z) => light(2.4, jet, -2.8, 0.2, z));
-
-  const arcGeometry = points(new Float32Array(3 * 60));
-  const arc = place(
-    new LineSegments(arcGeometry, new LineBasicMaterial({ color: new Color(0xeaffb8), transparent: true, blending: AdditiveBlending })),
-  );
 
   const packets = range(90).map((i) => ({ trace: traces[i % traces.length], leg: 0, t: random(), speed: 0.5 + random() }));
   const packetGeometry = points(new Float32Array(packets.length * 3));
@@ -730,7 +737,8 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
   }
   const FAR_INTRO = -2;
   const HALF_VIEW = Math.tan((21 * Math.PI) / 180);
-  let layout: Layout = { header: 70, routeBar: 86, panelRight: 0, numbersTop: 0, contactTop: 0, contactBottom: 0 };
+  let layout: Layout = { viewport: 1, header: 70, bars: 86, panelRight: 0, numbersTop: 0 };
+  let contact = { top: 0, bottom: 0 };
   let panelTops: number[] = [];
 
   const forward = new Vector3();
@@ -807,17 +815,16 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
         range: 1,
       };
       if (wide) return pose;
-      return fit(pose, logoOutline3, { left: 8, right: width - 8, top: layout.contactTop + 8, bottom: layout.contactBottom - 8 }, true);
+      return fit(pose, logoOutline3, { left: 8, right: width - 8, top: contact.top + 8, bottom: contact.bottom - 8 }, true);
     }
     if (index === SCENE.numbers) {
       // Starts straight above the finished logo, then leans over as the numbers come in,
       // so the landmarks around it stand up. Every bit of scroll moves something.
       const distance = Math.max((166 / 2 / HALF_VIEW) * 1.13, 172 / 0.6 / 2 / HALF_VIEW / aspect);
       const lean = mix(0.05, 0.82, ease(numbers));
-      const turn = mix(0, 0.34, ease(numbers));
       const d = distance * mix(1, 1.04, numbers);
       const pose = {
-        from: v3(Math.sin(turn) * Math.sin(lean) * d, Math.cos(lean) * d, Math.cos(turn) * Math.sin(lean) * d),
+        from: v3(0, Math.cos(lean) * d, Math.sin(lean) * d),
         to: v3(0, 0, mix(0, wide ? -4 : 0, numbers)),
         x: -0.18,
         y: -0.035,
@@ -838,12 +845,13 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
     };
     const { outline } = sights[index];
     if (wide) {
-      const area = { left: layout.panelRight + 12, right: width - 12, top: layout.header + 6, bottom: height - layout.routeBar };
+      const area = { left: layout.panelRight + 12, right: width - 12, top: layout.header + 6, bottom: layout.viewport - layout.bars };
       return fit(pose, outline, area, false);
     }
+    const tall = layout.viewport;
     // On narrow screens the panel slides up from below. The model stays above it, shrinking
     // to the space that is left, until the panel needs the screen for reading.
-    const floor = clamp(panelTops[index] ?? height, height * 0.46, Math.min(height * 0.64, height - layout.routeBar));
+    const floor = clamp(panelTops[index] ?? tall, tall * 0.46, Math.min(tall * 0.64, tall - layout.bars));
     return fit(pose, outline, { left: 10, right: width - 10, top: layout.header + 10, bottom: floor - 8 }, true);
   };
 
@@ -867,13 +875,15 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
 
   const from = v3(0, 0, 0);
   const to = v3(0, 0, 0);
+  const around = new Spherical();
   const lahore = stations[SCENE.lastStop - 1].d;
   const germany = stations[SCENE.lastStop].d;
   const runway = 25;
   const altitude = (flight: number) => PLANE_HEIGHT * smooth(0.08, 0.42, flight) * (1 - smooth(0.6, 0.97, flight));
 
-  const frame = ({ time, scene: at, numbers: progress, intro, power, panelTops: tops }: Frame) => {
+  const frame = ({ time, scene: at, numbers: progress, intro, power, panelTops: tops, contactTop, contactHeight }: Frame) => {
     panelTops = tops;
+    contact = { top: contactTop, bottom: contactTop + contactHeight };
     shared.uTime.value = time;
     shared.uPower.value = power;
     numbers = progress;
@@ -903,16 +913,32 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
         : flying
           ? mix(lahore + 9, planeAt + 5, smooth(0, 0.12, flight))
           : i === SCENE.lastStop
-            ? mix(germany + 5, ROUTE_LENGTH, clamp(travel * 1.9))
+            ? mix(germany + 5, ROUTE_LENGTH, smooth(0.3, 0.85, t))
             : ROUTE_LENGTH;
-    const logo = inContact || i === SCENE.numbers ? 1 : i === SCENE.lastStop ? smooth(0.62, 1, t) : 0;
+    const logo = inContact || i === SCENE.numbers ? 1 : i === SCENE.lastStop ? smooth(FACING_LOGO, 1, t) : 0;
     shared.uLogo.value = logo;
     pour.forEach((p, n) => (p.value = inContact ? 1 : i === SCENE.numbers ? ease(numberProgress(n, progress)) : 0));
 
+    const toLogo = i === SCENE.lastStop && t > 0;
     from.lerpVectors(a.from, b.from, travel);
     to.lerpVectors(a.to, b.to, travel);
     let shiftX = mix(a.x, b.x, travel);
     let shiftY = mix(a.y, b.y, travel);
+    let fog = mix(a.fog, b.fog, travel);
+    if (toLogo) {
+      const start = around.setFromVector3(from.subVectors(a.from, a.to));
+      const [distance, tilt] = [start.radius, start.phi];
+      // Keeps turning the way the plane came in.
+      const heading = start.theta > 0 ? start.theta - 2 * Math.PI : start.theta;
+      const end = around.setFromVector3(from.subVectors(b.from, b.to));
+      const back = smooth(0.06, 0.94, t);
+      // Up over the roofs first, then all the way to the view from above.
+      const over = mix(mix(tilt, 0.95, smooth(0, 0.42, t)), end.phi, smooth(0.36, 1, t));
+      around.set(distance * (end.radius / distance) ** back, over, mix(heading, end.theta, smooth(0, FACING_LOGO, t)));
+      to.lerpVectors(a.to, b.to, smooth(0.4, 1, t));
+      from.setFromSpherical(around).add(to);
+      fog = a.fog * (b.fog / a.fog) ** back;
+    }
     if (i >= 0 && i < SCENE.lastStop) {
       // Between stops the camera drops behind the train or plane.
       const chase = smooth(0, 0.3, t) * (1 - smooth(0.7, 1, t));
@@ -936,7 +962,7 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
         const ends = [-9.5, 0, 9.5].map((d) => positionAt(carrier + d));
         const whole = ends.flatMap((p) => [v3(p.x, floor, p.z), v3(p.x, floor + 5, p.z)]);
         if (flying) whole.push(...[-8.5, 8.5].map((w) => v3(here.x - here.tz * w, floor + 2, here.z + here.tx * w)));
-        const area = { left: 14, right: width - 14, top: layout.header + 10, bottom: height - layout.routeBar - 10 };
+        const area = { left: 14, right: width - 14, top: layout.header + 10, bottom: layout.viewport - layout.bars - 10 };
         view = fit(chasing, whole, area, false);
       }
       from.lerp(view.from, chase);
@@ -948,11 +974,18 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
       from.x += Math.sin(time * 0.13) * 2.4;
       from.y += Math.sin(time * 0.17) * 0.8;
     }
-    if (i >= 0 && i <= SCENE.lastStop && t === 0) {
-      // While a stop is being read, the camera slides slowly past the landmark.
-      const s = stations[i];
-      from.x -= s.nz * rest * 46;
-      from.z += s.nx * rest * 46;
+    // While a stop is being read, the camera slides slowly past the landmark. The leg before
+    // and after it takes up the slide, so there is no step where they meet.
+    const slide = (stop: number, amount: number) => {
+      const s = stations[stop];
+      if (!s) return;
+      from.x -= s.nz * amount * 46;
+      from.z += s.nx * amount * 46;
+    };
+    if (t === 0) slide(i, rest);
+    else {
+      slide(i, 0.05 * (1 - travel));
+      slide(i + 1, -0.05 * travel);
     }
     if (intro < 1) {
       const far = poseFor(FAR_INTRO);
@@ -961,29 +994,32 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
       to.lerpVectors(far.to, to.clone(), k);
     }
     drift.lerp(pointer, 0.05);
-    const sway = !wide ? 0.3 : inContact ? 0.4 : i === SCENE.numbers ? 0 : i === SCENE.lastStop ? 1 - smooth(0.2, 0.7, t) : 1;
+    const sway = !wide ? 0.3 : inContact ? 0.4 : i === SCENE.numbers ? 0 : i === SCENE.lastStop ? 1 - smooth(0.05, 0.5, t) : 1;
     camera.position.set(from.x + drift.x * 4 * sway, from.y - drift.y * 2 * sway, from.z);
     camera.lookAt(to);
-    shared.uFog.value = mix(a.fog, b.fog, travel);
+    shared.uFog.value = fog;
     shared.uRange.value = mix(a.range, b.range, travel);
     camera.setViewOffset(width, height, shiftX * width, shiftY * height, width, height);
 
     sights.forEach((sight, k) => {
       // Around the logo, the six landmarks rise one after another.
       const aroundLogo = i === SCENE.numbers && !inContact;
-      sight.reveal.value = inContact ? 1 : aroundLogo ? smooth(0.12 + k * 0.1, 0.36 + k * 0.1, progress) : 1 - smooth(0.16, 0.6, Math.abs(at - k));
+      sight.reveal.value = inContact ? 1 : aroundLogo ? smooth(0.12 + k * 0.1, 0.36 + k * 0.1, progress) : toLogo && k === i ? 1 - smooth(0.55, 0.9, t) : 1 - smooth(0.16, 0.6, Math.abs(at - k));
       sight.model.visible = sight.reveal.value > 0;
       sight.halo.visible = sight.model.visible && !inContact && !aroundLogo;
       sight.model.rotation.y = inContact || aroundLogo ? -sight.turn : 0;
     });
 
     const vehicles = logo < 0.5;
+    // The parked plane makes room for the logo.
+    jet.scale.setScalar(1 - smooth(0, 0.5, logo) * 0.999);
     train.forEach((car, k) => {
       const d = trainAt + 5.6 - k * 5.7;
-      const p = positionAt(d);
-      const hop = d > GAP_START - 6 && d < GAP_END + 6 ? Math.sin(((d - GAP_START + 6) / (GAP_END - GAP_START + 12)) * Math.PI) * 5 : 0;
-      car.position.set(p.x, 0.1 + hop, p.z);
-      car.rotation.y = Math.atan2(-p.tz, p.tx);
+      // Both ends of a car follow the track, so it turns smoothly through the corners.
+      const back = positionAt(d - 1.8);
+      const front = positionAt(d + 1.8);
+      car.position.set((back.x + front.x) / 2, 0.1, (back.z + front.z) / 2);
+      car.rotation.y = Math.atan2(back.z - front.z, front.x - back.x);
       car.visible = d > 0 && vehicles && power > 20 && (wide || at > -0.8);
     });
     const lampAt = positionAt(trainAt + 9);
@@ -1002,26 +1038,6 @@ export const createWorld = async (canvas: HTMLCanvasElement, signal: AbortSignal
     jet.rotation.x = clamp((tail.tx * nose.tz - tail.tz * nose.tx) * 0.75, -0.6, 0.6);
     contrail.value = clamp(lift / 9);
     wingLights.forEach((l) => (l.material.opacity = Math.sin(time * 6) > 0.2 ? 1 : 0.15));
-
-    arc.visible = Math.abs(carrier - (GAP_START + GAP_END) / 2) < 16;
-    if (arc.visible) {
-      const start = positionAt(GAP_START);
-      const end = positionAt(GAP_END);
-      const p = arcGeometry.attributes.position;
-      for (let l = 0; l < 3; l++)
-        for (let k = 0; k < 10; k++)
-          for (let j = 0; j < 2; j++) {
-            const f = (k + j) / 10;
-            const jitter = f === 0 || f === 1 ? 0 : 1.3 * Math.sin((k + j) * 12.9 + l * 7 + Math.floor(time * 24) * 3.1);
-            p.setXYZ(
-              (l * 10 + k) * 2 + j,
-              mix(start.x, end.x, f) + jitter,
-              0.3 + Math.sin(f * Math.PI) * (2 + l * 1.6) + jitter * 0.5,
-              mix(start.z, end.z, f) + jitter,
-            );
-          }
-      p.needsUpdate = true;
-    }
 
     const p = packetGeometry.attributes.position;
     packets.forEach((packet, k) => {

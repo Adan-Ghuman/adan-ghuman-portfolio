@@ -1,14 +1,14 @@
 export const stats = [
     {
         value: '2+',
-        label: 'Years of engineering experience'
+        label: 'Years of professional software engineering'
     },
     {
         value: '20+',
-        label: 'Repositories contributed to on a fintech payments platform'
+        label: 'Professional projects'
     },
     {
         value: '4',
-        label: 'Engineering roles, from intern to software engineer'
+        label: 'Software engineering roles'
     }
 ];

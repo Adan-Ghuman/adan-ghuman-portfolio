@@ -1,6 +1,6 @@
 # M. Adan Ghuman — Portfolio
 
-Personal portfolio site for [M. Adan Ghuman](https://github.com/Adan-Ghuman), Software Engineer.
+Personal portfolio site for [M. Adan Ghuman](https://github.com/Adan-Ghuman), Full Stack Software Engineer.
 
 ## Stack
 

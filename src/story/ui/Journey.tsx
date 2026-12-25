@@ -2,6 +2,7 @@ import { languages } from "@/data/education";
 import type { Experience } from "@/types";
 import { stops } from "../stops";
 import type { Stop } from "../stops";
+import { TrainPath } from "./TrainPath";
 
 function Job({ item }: { item: Experience }) {
   return (
@@ -67,11 +68,12 @@ function Study({ stop }: { stop: Extract<Stop, { kind: "study" }> }) {
 
 export function Journey() {
   return (
-    <section id="experience" aria-label="Experience and education">
+    <section aria-label="Experience and education">
       <ol className="stops">
-        <li className="lead-in">
+        {/* The menu link lands on the heading, not on the empty stretch of road above it. */}
+        <li className="lead-in" id="experience">
           <p>Professional Experience</p>
-          <h2>From MERN intern to backend engineer on a fintech payments platform.</h2>
+          <h2>From MERN intern to full stack software engineer.</h2>
         </li>
         {stops.map((stop) => (
           <li key={stop.id} id={`stop-${stop.id}`} data-stop>
@@ -100,11 +102,7 @@ export function RouteBar() {
           ))}
         </ol>
         <svg className="vehicle" data-vehicle viewBox="0 0 44 28" aria-hidden="true">
-          <path
-            className="train"
-            fillRule="evenodd"
-            d="M2 6h27c6 0 11 6 13 12v3H2zM6 10v5h6v-5zm9 0v5h6v-5zm9 0v5h6v-5zM5 23h7v2H5zm12 0h7v2h-7zm12 0h7v2h-7z"
-          />
+          <TrainPath />
           <path className="plane" d="M3 5h4l5 7h10L15 2h4l12 10h6c3 0 5 1.5 5 3s-2 3-5 3h-7L18 27h-4l6-9H9L3 14z" />
         </svg>
       </div>

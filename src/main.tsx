@@ -1,19 +1,12 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
-import SmoothScroll from '@/components/layout/SmoothScroll'
-import { initGsap } from '@/lib/gsapInit'
-import { ThemeProvider } from '@/hooks/useTheme'
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "@fontsource/doto/latin-900.css";
+import "@fontsource-variable/victor-mono/wght.css";
+import "./styles/story.css";
+import App from "./App.tsx";
 
-initGsap()
-
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ThemeProvider>
-      <SmoothScroll>
-        <App />
-      </SmoothScroll>
-    </ThemeProvider>
+    <App />
   </StrictMode>,
-)
+);

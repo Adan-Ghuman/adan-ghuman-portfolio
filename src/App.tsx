@@ -1,44 +1,32 @@
-import { lazy, Suspense, useState } from "react";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { Hero } from "@/components/sections/Hero";
-import { Projects } from "@/components/sections/Projects";
-import { Experience } from "@/components/sections/Experience";
-import { Education } from "@/components/sections/Education";
-import { Expertise } from "@/components/sections/Expertise";
-import { Stats } from "@/components/sections/Stats";
-import { Contact } from "@/components/sections/Contact";
-import { CustomCursor } from "@/components/ui/CustomCursor";
-import { LoadingScreen } from "@/components/ui/LoadingScreen";
-import { prefersReducedMotion } from "@/lib/motion";
-import { ScrollToTop } from "@/components/ui/ScrollToTop";
-
-const GlobalBackground = lazy(() =>
-  import("@/components/ui/GlobalBackground").then(m => ({ default: m.GlobalBackground }))
-);
+import { useEffect } from "react";
+import { startStory } from "@/story/director";
+import { Contact, Footer } from "@/story/ui/Contact";
+import { Header } from "@/story/ui/Header";
+import { Journey, RouteBar } from "@/story/ui/Journey";
+import { Numbers } from "@/story/ui/Numbers";
+import { Opening } from "@/story/ui/Opening";
+import { Projects } from "@/story/ui/Projects";
+import { Skills } from "@/story/ui/Skills";
+import { Splash } from "@/story/ui/Splash";
 
 function App() {
-  const [loading, setLoading] = useState(() => !prefersReducedMotion());
+  useEffect(() => startStory(), []);
 
   return (
     <>
-      {loading && <LoadingScreen onComplete={() => setLoading(false)} />}
-      <CustomCursor />
-      <Suspense fallback={null}>
-        {!prefersReducedMotion() && <GlobalBackground />}
-      </Suspense>
-      <Navbar />
-      <ScrollToTop />
-      <main className="min-h-screen text-text-primary transition-colors duration-300 relative z-10 pb-16 md:pb-0">
-        <Hero />
-        <Experience />
-        <Education />
-        <Expertise />
-        <Stats />
+      <canvas className="world" data-world aria-hidden="true" />
+      <Splash />
+      <Header />
+      <main>
+        <Opening />
+        <Journey />
+        <Numbers />
+        <Skills />
         <Projects />
         <Contact />
       </main>
       <Footer />
+      <RouteBar />
     </>
   );
 }

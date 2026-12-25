@@ -5,17 +5,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/images/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/images/icon-180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Inline theme script: runs synchronously before React so <html> already
-         has the correct dark/light class when the loading screen canvas first paints.
-         Prevents FOUC and ensures LoadingScreen reads the right CSS variables. -->
-    <script>
-      try {
-        var t = localStorage.getItem('portfolio-theme-v1');
-        document.documentElement.classList.add(t === 'light' ? 'light' : 'dark');
-      } catch (e) {
-        document.documentElement.classList.add('dark');
-      }
-    </script>
+    <meta name="theme-color" content="#050505" />
     <title>M. Adan Ghuman — Software Engineer</title>
     <meta
       name="description"
@@ -33,15 +23,15 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Victor+Mono:ital,wght@0,100..700;1,100..700&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Painted before the styles load, so the page never flashes white. -->
+    <style>
+      html {
+        background: #050505;
+      }
+    </style>
   </head>
 
-  <body class="bg-bg-base text-text-primary antialiased">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
